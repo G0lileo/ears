@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0f14">
+<title>Ears</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{color-scheme:dark;--bg:#0b0f14;--panel:#141a22;--line:#232c37;--ink:#e8edf2;--dim:#8b97a5;--red:#ff4d3d;--ok:#4fd1a5}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+button,select,input,textarea{font:inherit;color:inherit}
+button{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 16px;min-height:44px;cursor:pointer}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;max-width:720px;margin:auto}
+header h1{margin:0;font-size:26px;letter-spacing:-.02em}
+header h1 span{color:var(--red)}
+</style>
+<header>
+  <h1>Ears<span>.</span></h1>
+  <button id="openSettings" aria-label="Settings">Settings</button>
+</header>
+
+<style>
+#rec{max-width:720px;margin:auto;padding:8px 18px 24px;text-align:center}
+#timer{font-size:52px;font-weight:300;font-variant-numeric:tabular-nums;letter-spacing:-.03em;margin:8px 0 4px}
+#meter{height:6px;background:var(--panel);border-radius:3px;overflow:hidden;max-width:320px;margin:0 auto 22px}
+#meter i{display:block;height:100%;width:0;background:var(--red);transition:width .08s}
+#big{width:170px;height:170px;border-radius:50%;border:0;background:var(--red);color:#fff;font-size:20px;font-weight:600;box-shadow:0 0 0 10px #ff4d3d22}
+#big.on{animation:pulse 1.6s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 22px #ff4d3d11}}
+#status{color:var(--dim);min-height:1.5em;margin:16px 0 14px;font-size:15px}
+#upload{display:inline-flex;align-items:center;gap:8px;border:1px dashed var(--line);border-radius:12px;padding:10px 18px;min-height:44px;cursor:pointer;color:var(--dim)}
+#upload input{position:absolute;opacity:0;width:1px;height:1px}
+</style>
+<section id="rec">
+  <div id="timer">00:00</div>
+  <div id="meter"><i></i></div>
+  <button id="big">Record</button>
+  <div id="status" role="status"></div>
+  <label id="upload">Upload audio or video file<input id="file" type="file" accept="audio/*,video/*,.mp3,.m4a,.wav,.ogg,.opus,.webm,.mp4,.flac"></label>
+</section>
+
+<style>
+#notes{max-width:720px;margin:auto;padding:0 18px 40px}
+#notes h2{font-size:15px;color:var(--dim);font-weight:500;margin:0 0 10px}
+.note{display:block;width:100%;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:10px}
+.note b{display:block;font-size:16px}
+.note small{color:var(--dim);font-size:13px}
+.note p{margin:6px 0 0;color:#c4ccd5;font-size:14px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.st-err{color:var(--red)}.st-ok{color:var(--ok)}
+#empty{color:var(--dim);font-size:15px}
+</style>
+<section id="notes">
+  <h2>Transcripts</h2>
+  <div id="list"></div>
+  <p id="empty">Nothing yet. Hit record, or upload a lecture or podcast.</p>
+</section>
+
+<style>
+dialog{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:18px;padding:0;width:min(680px,calc(100vw - 20px));max-height:calc(100dvh - 20px)}
+dialog::backdrop{background:#000a}
+.dlg{display:flex;flex-direction:column;gap:12px;padding:18px}
+.dlg h3{margin:0;font-size:20px}
+.dlg label{display:flex;flex-direction:column;gap:6px;font-size:14px;color:var(--dim)}
+.dlg input,.dlg select,.dlg textarea{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:16px;color:var(--ink)}
+.dlg textarea{resize:vertical}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.row button{flex:1 1 auto}
+.primary{background:var(--red);border-color:var(--red);color:#fff;font-weight:600}
+.hint{font-size:13px;color:var(--dim);margin:0}
+.hint a{color:var(--ink)}
+#vText{min-height:45dvh;line-height:1.55}
+</style>
+<dialog id="settings">
+  <form class="dlg" id="sForm">
+    <h3>Settings</h3>
+    <label>Groq API key
+      <input id="sKey" type="password" autocomplete="off" placeholder="gsk_…">
+    </label>
+    <p class="hint">Get one at <a href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com/keys</a>. It stays on this phone only.</p>
+    <label>Model
+      <select id="sModel">
+        <option value="whisper-large-v3">Whisper large-v3 (most accurate)</option>
+        <option value="whisper-large-v3-turbo">Whisper large-v3 turbo (cheaper, faster)</option>
+      </select>
+    </label>
+    <label>Language
+      <select id="sLang">
+        <option value="">Auto-detect (mixed RO / EN)</option>
+        <option value="ro">Română</option>
+        <option value="en">English</option>
+      </select>
+    </label>
+    <label>Vocabulary hint (optional)
+      <textarea id="sHint" rows="2" placeholder="Names and terms it should spell right, e.g. CBRN, Bălcescu, Sibiu"></textarea>
+    </label>
+    <div class="row">
+      <button type="button" id="sCancel">Cancel</button>
+      <button type="submit" class="primary">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="view">
+  <div class="dlg">
+    <input id="vTitle" aria-label="Title">
+    <small id="vMeta" class="hint"></small>
+    <textarea id="vText" readonly aria-label="Transcript"></textarea>
+    <div class="row">
+      <button id="vCopy" class="primary">Copy</button>
+      <button id="vShare">Share</button>
+      <button id="vDl">Download .txt</button>
+    </div>
+    <div class="row">
+      <button id="vRetry">Retry failed parts</button>
+      <button id="vDel">Delete</button>
+      <button id="vClose">Close</button>
+    </div>
+  </div>
+</dialog>
+
+<script type="module">
+{
+const $ = s => document.querySelector(s);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const SEG_MS = 5 * 60 * 1000;          // mic recordings are cut into 5-minute parts
+const LIMIT = 24 * 1024 * 1024;        // stay under Groq's 25 MB free-tier file cap
+const API = 'https://api.groq.com/openai/v1/audio/transcriptions';
+
+/* ---------- settings ---------- */
+let cfg = { key: '', model: 'whisper-large-v3', lang: '', hint: '' };
+try { Object.assign(cfg, JSON.parse(localStorage.getItem('ears.cfg') || '{}')); } catch {}
+const saveCfg = () => { try { localStorage.setItem('ears.cfg', JSON.stringify(cfg)); } catch {} };
+
+/* ---------- storage (IndexedDB keeps audio safe until it's transcribed) ---------- */
+const db = await new Promise((res, rej) => {
+  const r = indexedDB.open('ears', 1);
+  r.onupgradeneeded = () => { r.result.createObjectStore('notes', { keyPath: 'id' }); r.result.createObjectStore('blobs'); };
+  r.onsuccess = () => res(r.result);
+  r.onerror = () => rej(r.error);
+});
+const tx = (store, mode, fn) => new Promise((res, rej) => {
+  const t = db.transaction(store, mode);
+  const req = fn(t.objectStore(store));
+  t.oncomplete = () => res(req && req.result);
+  t.onerror = () => rej(t.error);
+});
+const dbPut = n => tx('notes', 'readwrite', s => s.put(n));
+const dbAll = () => tx('notes', 'readonly', s => s.getAll());
+const dbDel = id => tx('notes', 'readwrite', s => s.delete(id));
+const blobPut = (k, b) => tx('blobs', 'readwrite', s => s.put(b, k));
+const blobGet = k => tx('blobs', 'readonly', s => s.get(k));
+const blobDel = k => tx('blobs', 'readwrite', s => s.delete(k));
+try { navigator.storage?.persist?.(); } catch {}
+
+const notes = new Map();
+const save = async n => { await dbPut(n); render(); if (viewing === n.id) fillView(); };
+
+/* ---------- transcription queue ---------- */
+const queue = [];
+let busy = false;
+function enqueue(id, i) {
+  if (!queue.some(q => q.id === id && q.i === i)) queue.push({ id, i });
+  pump();
+}
+async function pump() {
+  if (busy) return;
+  busy = true;
+  while (queue.length) {
+    const { id, i } = queue.shift();
+    const n = notes.get(id);
+    const sg = n && n.segs[i];
+    if (!sg || sg.st === 'done' || sg.st === 'rec') continue;
+    if (!cfg.key) { sg.st = 'error'; sg.err = 'No API key. Open Settings.'; await save(n); continue; }
+    sg.st = 'working'; sg.err = ''; await save(n);
+    try {
+      const b = await blobGet(id + ':' + i);
+      if (!b) throw new Error('Audio for this part is missing.');
+      const prev = (n.segs[i - 1] && n.segs[i - 1].text) || '';
+      sg.text = await transcribe(b, prev);
+      sg.st = 'done';
+      await blobDel(id + ':' + i);
+    } catch (e) {
+      sg.st = 'error'; sg.err = e.message;
+    }
+    await save(n);
+  }
+  busy = false;
+  if (!rec) {
+    const bad = [...notes.values()].some(n => n.segs.some(s => s.st === 'error'));
+    status(bad ? 'Some parts failed. Open the transcript to retry.' : 'All caught up.');
+  }
+}
+
+function fileName(b) {
+  if (b.name) return b.name;
+  const t = b.type || '';
+  const ext = /webm/.test(t) ? 'webm' : /ogg|opus/.test(t) ? 'ogg' : /mp4|m4a|aac/.test(t) ? 'm4a'
+    : /mpeg|mp3/.test(t) ? 'mp3' : /wav/.test(t) ? 'wav' : /flac/.test(t) ? 'flac' : 'webm';
+  return 'audio.' + ext;
+}
+
+async function transcribe(blob, prev) {
+  for (let a = 0; a < 5; a++) {
+    const f = new FormData();
+    f.append('file', blob, fileName(blob));
+    f.append('model', cfg.model);
+    f.append('response_format', 'json');
+    f.append('temperature', '0');
+    if (cfg.lang) f.append('language', cfg.lang);
+    const p = [cfg.hint.trim(), prev.slice(-200)].filter(Boolean).join(' ').slice(-450);
+    if (p) f.append('prompt', p);
+    let r;
+    try {
+      r = await fetch(API, { method: 'POST', headers: { Authorization: 'Bearer ' + cfg.key }, body: f });
+    } catch {
+      throw new Error('No connection. It will retry when you are back online.');
+    }
+    if (r.ok) { const j = await r.json(); return (j.text || '').trim(); }
+    if (r.status === 429 || r.status >= 500) { await sleep(Math.min(60, 5 * 2 ** a) * 1000); continue; }
+    let msg = 'Error ' + r.status;
+    try { msg = (await r.json()).error?.message || msg; } catch {}
+    if (r.status === 401) msg = 'API key rejected. Check it in Settings.';
+    throw new Error(msg);
+  }
+  throw new Error('Groq is rate-limiting. Tap retry in a minute.');
+}
+
+/* ---------- recording ---------- */
+let rec = null;
+const stamp = d => new Date(d).toLocaleString([], { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+const status = t => { $('#status').textContent = t; };
+
+function pickMime() {
+  for (const m of ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/mp4', 'audio/webm'])
+    if (window.MediaRecorder && MediaRecorder.isTypeSupported(m)) return m;
+  return '';
+}
+
+function startSeg() {
+  const n = rec.n;
+  const i = n.segs.length;
+  n.segs.push({ st: 'rec', text: '' });
+  const chunks = [];
+  const mime = pickMime();
+  const mr = new MediaRecorder(rec.stream, mime ? { mimeType: mime, audioBitsPerSecond: 32000 } : {});
+  mr.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+  mr.onstop = async () => {
+    const b = new Blob(chunks, { type: mr.mimeType || mime || 'audio/webm' });
+    if (b.size < 3000) { n.segs[i].st = 'done'; n.segs[i].text = ''; await save(n); return; }
+    await blobPut(n.id + ':' + i, b);
+    n.segs[i].st = 'pending';
+    await save(n);
+    enqueue(n.id, i);
+  };
+  mr.start(1000);
+  rec.mr = mr;
+}
+
+async function lockScreen() {
+  try { if (rec && 'wakeLock' in navigator) rec.wl = await navigator.wakeLock.request('screen'); } catch {}
+}
+
+async function startRec() {
+  if (!window.MediaRecorder) { status('This browser cannot record audio.'); return; }
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true, channelCount: 1 }
+    });
+  } catch (e) { status('Microphone blocked: ' + e.message); return; }
+  const n = { id: Date.now().toString(36), title: 'Recording ' + stamp(Date.now()), created: Date.now(), kind: 'mic', segs: [], live: true };
+  notes.set(n.id, n);
+  rec = { stream, n, t0: Date.now() };
+  await save(n);
+  startSeg();
+  rec.cut = setInterval(() => { rec.mr.stop(); startSeg(); }, SEG_MS);
+  rec.tick = setInterval(() => {
+    const s = Math.floor((Date.now() - rec.t0) / 1000);
+    const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, ss = s % 60;
+    $('#timer').textContent = (h ? h + ':' : '') + String(m).padStart(2, '0') + ':' + String(ss).padStart(2, '0');
+  }, 250);
+  try {
+    const ac = new AudioContext();
+    const an = ac.createAnalyser();
+    an.fftSize = 512;
+    ac.createMediaStreamSource(stream).connect(an);
+    const buf = new Uint8Array(an.fftSize);
+    rec.ac = ac;
+    const loop = () => {
+      if (!rec) return;
+      an.getByteTimeDomainData(buf);
+      let peak = 0;
+      for (const v of buf) peak = Math.max(peak, Math.abs(v - 128));
+      $('#meter i').style.width = Math.min(100, peak / 0.9) + '%';
+      requestAnimationFrame(loop);
+    };
+    loop();
+  } catch {}
+  await lockScreen();
+  $('#big').textContent = 'Stop';
+  $('#big').classList.add('on');
+  status('Listening. Transcripts arrive every 5 minutes. Keep this app open.');
+}
+
+async function stopRec() {
+  const r = rec;
+  rec = null;
+  clearInterval(r.cut); clearInterval(r.tick);
+  try { r.mr.stop(); } catch {}
+  r.stream.getTracks().forEach(t => t.stop());
+  try { r.ac && r.ac.close(); } catch {}
+  try { r.wl && r.wl.release(); } catch {}
+  r.n.live = false;
+  await save(r.n);
+  $('#big').textContent = 'Record';
+  $('#big').classList.remove('on');
+  $('#meter i').style.width = '0';
+  $('#timer').textContent = '00:00';
+  status('Saved. Transcribing the last part…');
+}
+
+/* ---------- uploads ---------- */
+function wav(samples, rate) {
+  const b = new ArrayBuffer(44 + samples.length * 2), v = new DataView(b);
+  const w = (o, s) => { for (let k = 0; k < s.length; k++) v.setUint8(o + k, s.charCodeAt(k)); };
+  w(0, 'RIFF'); v.setUint32(4, 36 + samples.length * 2, true); w(8, 'WAVE'); w(12, 'fmt ');
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  w(36, 'data'); v.setUint32(40, samples.length * 2, true);
+  for (let k = 0; k < samples.length; k++) {
+    const s = Math.max(-1, Math.min(1, samples[k]));
+    v.setInt16(44 + k * 2, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+  }
+  return new Blob([b], { type: 'audio/wav' });
+}
+
+async function splitDecode(file) {
+  status('Decoding a big file… this can take a minute.');
+  const ac = new AudioContext({ sampleRate: 16000 });
+  const ab = await ac.decodeAudioData(await file.arrayBuffer());
+  try { ac.close(); } catch {}
+  const len = ab.length, ch = ab.numberOfChannels, mono = new Float32Array(len);
+  for (let c = 0; c < ch; c++) { const d = ab.getChannelData(c); for (let k = 0; k < len; k++) mono[k] += d[k] / ch; }
+  const per = 16000 * 600, parts = [];
+  for (let s = 0; s < len; s += per) parts.push(wav(mono.subarray(s, Math.min(len, s + per)), 16000));
+  return parts;
+}
+
+async function handleFile(file) {
+  if (!file) return;
+  const n = { id: Date.now().toString(36), title: file.name.replace(/\.[^.]+$/, ''), created: Date.now(), kind: 'file', segs: [] };
+  let parts;
+  try {
+    if (file.size <= LIMIT) parts = [file];
+    else if (/mpeg|mp3/.test(file.type) || /\.mp3$/i.test(file.name)) {
+      parts = [];
+      for (let s = 0; s < file.size; s += 20 * 1024 * 1024) parts.push(file.slice(s, s + 20 * 1024 * 1024, 'audio/mpeg'));
+    } else parts = await splitDecode(file);
+  } catch (e) { status('Could not read that file: ' + e.message); return; }
+  for (let i = 0; i < parts.length; i++) {
+    await blobPut(n.id + ':' + i, parts[i]);
+    n.segs.push({ st: 'pending', text: '' });
+  }
+  notes.set(n.id, n);
+  await save(n);
+  n.segs.forEach((_, i) => enqueue(n.id, i));
+  status(parts.length > 1 ? `Split into ${parts.length} parts. Transcribing…` : 'Transcribing…');
+}
+
+/* ---------- rendering ---------- */
+function summary(n) {
+  if (n.live) return { t: 'Recording…', c: '' };
+  const tot = n.segs.length, done = n.segs.filter(s => s.st === 'done').length, err = n.segs.filter(s => s.st === 'error').length;
+  if (err) return { t: `${err} part${err > 1 ? 's' : ''} failed — open to retry`, c: 'st-err' };
+  if (done < tot) return { t: `Transcribing ${done}/${tot}…`, c: '' };
+  return { t: 'Done', c: 'st-ok' };
+}
+const fullText = n => n.segs.map((s, i) =>
+  s.st === 'done' ? s.text
+  : s.st === 'error' ? `[part ${i + 1} failed: ${s.err}]`
+  : s.st === 'rec' ? '[recording…]'
+  : `[part ${i + 1} transcribing…]`
+).filter(Boolean).join('\n\n');
+
+function render() {
+  const list = $('#list');
+  const arr = [...notes.values()].sort((a, b) => b.created - a.created);
+  $('#empty').hidden = arr.length > 0;
+  list.replaceChildren(...arr.map(n => {
+    const b = document.createElement('button');
+    b.className = 'note';
+    const s = summary(n);
+    const t = document.createElement('b'); t.textContent = n.title;
+    const m = document.createElement('small'); m.textContent = stamp(n.created) + ' · ';
+    const st = document.createElement('span'); st.className = s.c; st.textContent = s.t; m.append(st);
+    const p = document.createElement('p'); p.textContent = n.segs.filter(x => x.st === 'done').map(x => x.text).join(' ').slice(0, 220);
+    b.append(t, m, p);
+    b.onclick = () => openView(n.id);
+    return b;
+  }));
+}
+
+/* ---------- transcript view ---------- */
+let viewing = null, delArmed = false;
+function fillView() {
+  const n = notes.get(viewing);
+  if (!n) return;
+  if (document.activeElement !== $('#vTitle')) $('#vTitle').value = n.title;
+  const s = summary(n);
+  $('#vMeta').textContent = stamp(n.created) + ' · ' + s.t;
+  $('#vText').value = fullText(n);
+  $('#vRetry').hidden = !n.segs.some(x => x.st === 'error');
+}
+function openView(id) {
+  viewing = id; delArmed = false; $('#vDel').textContent = 'Delete';
+  fillView();
+  $('#view').showModal();
+}
+const cleanText = n => n.segs.filter(s => s.st === 'done').map(s => s.text).join('\n\n');
+$('#vTitle').addEventListener('change', async () => {
+  const n = notes.get(viewing); if (!n) return;
+  n.title = $('#vTitle').value.trim() || n.title; await save(n);
+});
+$('#vCopy').addEventListener('click', async () => {
+  const n = notes.get(viewing);
+  try { await navigator.clipboard.writeText(n.title + '\n\n' + cleanText(n)); $('#vCopy').textContent = 'Copied'; }
+  catch { $('#vText').select(); $('#vCopy').textContent = 'Selected — copy it'; }
+  setTimeout(() => { $('#vCopy').textContent = 'Copy'; }, 1800);
+});
+$('#vShare').addEventListener('click', async () => {
+  const n = notes.get(viewing);
+  const text = n.title + '\n\n' + cleanText(n);
+  try {
+    const f = new File([text], n.title.replace(/[^\w\- ]+/g, '').trim() + '.txt', { type: 'text/plain' });
+    if (navigator.canShare && navigator.canShare({ files: [f] })) await navigator.share({ files: [f], title: n.title });
+    else await navigator.share({ title: n.title, text });
+  } catch {}
+});
+$('#vDl').addEventListener('click', () => {
+  const n = notes.get(viewing);
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([n.title + '\n\n' + cleanText(n)], { type: 'text/plain' }));
+  a.download = n.title.replace(/[^\w\- ]+/g, '').trim() + '.txt';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+});
+$('#vRetry').addEventListener('click', () => {
+  const n = notes.get(viewing);
+  n.segs.forEach((s, i) => { if (s.st === 'error') { s.st = 'pending'; enqueue(n.id, i); } });
+  save(n);
+});
+$('#vDel').addEventListener('click', async () => {
+  if (!delArmed) { delArmed = true; $('#vDel').textContent = 'Tap again to delete'; return; }
+  const n = notes.get(viewing);
+  if (rec && rec.n === n) await stopRec();
+  for (let i = 0; i < n.segs.length; i++) await blobDel(n.id + ':' + i);
+  notes.delete(n.id); await dbDel(n.id);
+  viewing = null; $('#view').close(); render();
+});
+$('#vClose').addEventListener('click', () => { viewing = null; $('#view').close(); });
+$('#view').addEventListener('close', () => { viewing = null; });
+
+/* ---------- settings dialog ---------- */
+function openSettings() {
+  $('#sKey').value = cfg.key; $('#sModel').value = cfg.model; $('#sLang').value = cfg.lang; $('#sHint').value = cfg.hint;
+  $('#settings').showModal();
+}
+$('#openSettings').addEventListener('click', openSettings);
+$('#sCancel').addEventListener('click', () => $('#settings').close());
+$('#sForm').addEventListener('submit', e => {
+  e.preventDefault();
+  cfg = { key: $('#sKey').value.trim(), model: $('#sModel').value, lang: $('#sLang').value, hint: $('#sHint').value };
+  saveCfg();
+  $('#settings').close();
+  retryAll();
+});
+
+/* ---------- wiring ---------- */
+$('#big').addEventListener('click', () => (rec ? stopRec() : startRec()));
+$('#file').addEventListener('change', e => { handleFile(e.target.files[0]); e.target.value = ''; });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') lockScreen(); });
+addEventListener('beforeunload', e => { if (rec) e.preventDefault(); });
+
+function retryAll() {
+  for (const n of notes.values())
+    n.segs.forEach((s, i) => { if (s.st === 'error' || s.st === 'pending') { s.st = 'pending'; enqueue(n.id, i); } });
+}
+addEventListener('online', retryAll);
+
+// Boot: load saved notes, recover anything interrupted.
+for (const n of await dbAll()) {
+  n.live = false;
+  n.segs.forEach(s => {
+    if (s.st === 'working') s.st = 'pending';
+    if (s.st === 'rec') { s.st = 'error'; s.err = 'Recording was interrupted (app closed).'; }
+  });
+  notes.set(n.id, n);
+  await dbPut(n);
+}
+render();
+for (const n of notes.values()) n.segs.forEach((s, i) => { if (s.st === 'pending') enqueue(n.id, i); });
+if (!cfg.key) openSettings();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>
